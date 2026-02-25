@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Gölge Hattı V4 | Acil Durum</title>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { background: #050505; color: #00ff41; font-family: 'Courier New', monospace; display: flex; justify-content: center; padding: 20px; }
+        .terminal { background: #111; border: 2px solid #00ff41; padding: 20px; width: 100%; max-width: 500px; box-shadow: 0 0 20px #00ff4144; }
+        input { background: #000; border: 1px solid #00ff41; color: #00ff41; padding: 12px; width: calc(100% - 26px); margin: 10px 0; outline: none; }
+        button { background: #00ff41; color: #000; border: none; padding: 12px; width: 100%; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        #log-area { background: #000; border: 1px solid #222; height: 150px; overflow-y: auto; font-size: 12px; padding: 10px; margin: 10px 0; color: #888; }
+        .error { color: #ff4444 !important; font-weight: bold; }
+        .success { color: #00ff41 !important; }
+        #chat-area { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="terminal">
+    <h2>[ GÖLGE HATTI V4 ]</h2>
+    
+    <div id="log-area">Sistem hazır. Kimlik bekleniyor...<br></div>
+
+    <div id="setup-step">
+        <input type="text" id="my-id" placeholder="Kod Adınız (Boşluk bırakmayın)">
+        <button onclick="baslat()">SİSTEMİ AKTİF ET</button>
+    </div>
+
+    <div id="chat-area">
+        <p>KİMLİĞİNİZ: <span id="display-id" class="success"></span></p>
+        <hr border="1" color="#222">
+        <input type="text" id="peer-id" placeholder="Arkadaşının Kod Adı">
+        <button onclick="baglan()">HATTA BAĞLAN</button>
+        <div id="messages" style="height: 200px; overflow-y: auto; margin-top: 10px; border-top: 1px solid #222; padding-top: 10px;"></div>
+        <input type="text" id="msg" placeholder="Mesaj..." onkeypress="if(event.key==='Enter') gonder()">
+    </div>
+</div>
+
+<script>
+    let peer = null;
+    let conn = null;
+
+    function yazdir(mesaj, tip = "") {
+        const logArea = document.getElementById('log-area');
+        logArea.innerHTML += `<div class="${tip}">> ${mesaj}</div>`;
+        logArea.scrollTop = logArea.scrollHeight;
+    }
+
+    // Kütüphane yüklenmiş mi kontrol et
+    window.onload = () => {
+        if (typeof Peer === 'undefined') {
+            yazdir("HATA: PeerJS kütüphanesi yüklenemedi! İnternet bağlantınızı veya DNS ayarlarınızı kontrol edin.", "error");
+        } else {
+            yazdir("Kütüphane başarıyla yüklendi. Hazırız efendim.", "success");
+        }
+    };
+
+    function baslat() {
+        const id = document.getElementById('my-id').value.trim();
+        if (!id) { yazdir("HATA: Kod adı boş olamaz.", "error"); return; }
+
+        yazdir(`${id} kimliğiyle sunucuya bağlanılıyor...`);
+
+        try {
+            peer = new Peer(id);
+
+            peer.on('open', (assignedId) => {
+                yazdir("BAŞARILI: Sunucuya bağlanıldı. Kimlik onaylandı.", "success");
+                document.getElementById('setup-step').style.display = 'none';
+                document.getElementById('chat-area').style.display = 'block';
+                document.getElementById('display-id').innerText = assignedId;
+            });
+
+            peer.on('connection', (c) => {
+                conn = c;
+                dinle();
+                yazdir("BİLGİ: Gelen bir bağlantı yakalandı!", "success");
+            });
+
+            peer.on('error', (err) => {
+                yazdir("SİSTEM HATASI: " + err.type, "error");
+                if (err.type === 'id-taken') yazdir("Bu isim zaten alınmış, başkasını deneyin.", "error");
+                if (err.type === 'network') yazdir("Sunucuya erişilemiyor. İnternet kısıtlı olabilir.", "error");
+            });
+
+        } catch (e) {
+            yazdir("KRİTİK HATA: " + e.message, "error");
+        }
+    }
+
+    function baglan() {
+        const pId = document.getElementById('peer-id').value.trim();
+        yazdir(`${pId} hattına bağlanılıyor...`);
+        conn = peer.connect(pId);
+        dinle();
+    }
+
+    function dinle() {
+        conn.on('open', () => {
+            yazdir("BAĞLANTI KURULDU: Artık güvenle yazışabilirsiniz.", "success");
+        });
+        conn.on('data', (data) => {
+            mesajGoster("Arkadaşın", data);
+        });
+    }
+
+    function gonder() {
+        const msgInput = document.getElementById('msg');
+        if (conn && conn.open) {
+            conn.send(msgInput.value);
+            mesajGoster("Sen", msgInput.value);
+            msgInput.value = "";
+        } else {
+            yazdir("HATA: Önce karşı tarafın hatta olması lazım.", "error");
+        }
+    }
+
+    function mesajGoster(kim, m) {
+        const area = document.getElementById('messages');
+        area.innerHTML += `<div><b>[${kim}]:</b> ${m}</div>`;
+        area.scrollTop = area.scrollHeight;
+    }
+</script>
+</body>
+</html>
